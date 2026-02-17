@@ -1,5 +1,7 @@
 package com.josh.setup.service;
 
+import com.josh.setup.DTO.CatDTO;
+import com.josh.setup.DTO.CatValuesDTO;
 import com.josh.setup.model.Cat;
 import com.josh.setup.model.CatValue;
 import com.josh.setup.repository.CategoryRepository;
@@ -22,9 +24,27 @@ public class SetupService {
     }
 
     //  GET ALL CATEGORIES
-    public List<Cat> getAllCategories() {
-        return categoryRepo.findAll();
-    }
+public List<CatDTO> getAllCategories() {
+
+    return categoryRepo.findAll()
+            .stream()
+            .filter(Cat::isActive)
+            .map(cat -> new CatDTO(
+                    cat.getId(),
+                    cat.getCode(),
+                    cat.getName(),
+                    cat.getValues()
+                            .stream()
+                            .filter(CatValue::isActive)   // optional
+                            .map(value -> new CatValuesDTO(
+                                    value.getId(),
+                                    value.getValue()
+                            ))
+                            .toList()
+            ))
+            .toList();
+}
+
 
     //  CREATE CATEGORY
     public Cat createCategory(Cat cat) {
@@ -37,6 +57,10 @@ public class SetupService {
             throw new RuntimeException("Category name is required");
         }
 
+         if (cat.getCreatedBy() == null || cat.getCreatedBy().isBlank()) {
+             throw new RuntimeException("Category CreatedBy is required");
+         }
+
         if (categoryRepo.existsByCode(cat.getCode())) {
             throw new RuntimeException("Category with this code already exists");
         }
@@ -45,6 +69,8 @@ public class SetupService {
         return categoryRepo.save(cat);
     }
 
+
+
     //  GET PAGED VALUES BY CATEGORY ID (USED BY FRONTEND)
     public Page<CatValue> getCategoryValuesPaged(Long id, int page, int size) {
         return valueRepo.findByCatIdAndActiveTrue(
@@ -52,6 +78,8 @@ public class SetupService {
                 PageRequest.of(page, size)
         );
     }
+
+
 
     //  ADD VALUE USING CATEGORY ID (USED BY FRONTEND)
     public void addValueToCategory(Long id, String value) {
@@ -74,5 +102,17 @@ public class SetupService {
 
         cv.setActive(false);
         valueRepo.save(cv);
+    }
+
+    public void deleteCategory(Long id) {
+        if (categoryRepo.existsById(id)) {
+            categoryRepo.deleteById(id);
+        }
+    }
+
+    public void updateCategory(Long id, Cat cat) {
+        if (categoryRepo.existsById(id)) {
+            categoryRepo.save(cat);
+        }
     }
 }
